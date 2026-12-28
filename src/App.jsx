@@ -1,10 +1,12 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import Header from './components/Header';
+import ConnectionControls from './components/ConnectionControls';
 import DualPrepareScreen from './components/DualPrepareScreen';
 import ProcessingScreen from './components/ProcessingScreen';
 import ResultScreen from './components/ResultScreen';
 import GridBackground from './components/GridBackground';
 import { analyzeAsset, isAbortError } from './services/analyzeAsset';
+import { getApiUrl } from './utils/apiAddress';
 
 const STEPS = {
   PREPARE: 'prepare',
@@ -17,16 +19,18 @@ export default function App({ onLock }) {
 
   const [assetFile, setAssetFile] = useState(null);
   const [assetUrl, setAssetUrl] = useState(null);
-  const [assetAccepted, setAssetAccepted] = useState(false);
 
   const [barcodeFile, setBarcodeFile] = useState(null);
   const [barcodeUrl, setBarcodeUrl] = useState(null);
-  const [barcodeAccepted, setBarcodeAccepted] = useState(false);
 
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [jobStage, setJobStage] = useState('queued');
   const [jobMessage, setJobMessage] = useState('');
+
+  const [apiUrl, setApiUrl] = useState(getApiUrl);
+  const [connectionStatus, setConnectionStatus] = useState('checking');
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const assetUrlRef = useRef(null);
   const barcodeUrlRef = useRef(null);
@@ -51,16 +55,21 @@ export default function App({ onLock }) {
     revoke(barcodeUrlRef);
     setAssetFile(null);
     setAssetUrl(null);
-    setAssetAccepted(false);
     setBarcodeFile(null);
     setBarcodeUrl(null);
-    setBarcodeAccepted(false);
     setResult(null);
     setError(null);
     setJobStage('queued');
     setJobMessage('');
     setStep(STEPS.PREPARE);
+    window.scrollTo(0, 0);
   }, [abortAnalysis, revoke]);
+
+  // An error from the old address says nothing about the new one.
+  const handleApiUrlChange = useCallback((url) => {
+    setApiUrl(url);
+    setError(null);
+  }, []);
 
   const handleAssetFile = useCallback(
     (file) => {
@@ -69,7 +78,6 @@ export default function App({ onLock }) {
       assetUrlRef.current = url;
       setAssetFile(file);
       setAssetUrl(url);
-      setAssetAccepted(false);
       setResult(null);
       setError(null);
     },
@@ -83,41 +91,28 @@ export default function App({ onLock }) {
       barcodeUrlRef.current = url;
       setBarcodeFile(file);
       setBarcodeUrl(url);
-      setBarcodeAccepted(false);
       setResult(null);
       setError(null);
     },
     [revoke],
   );
 
-  const handleAssetAccept = useCallback(() => {
-    if (!assetFile) return;
-    setAssetAccepted(true);
-    setError(null);
-  }, [assetFile]);
-
-  const handleBarcodeAccept = useCallback(() => {
-    if (!barcodeFile) return;
-    setBarcodeAccepted(true);
-    setError(null);
-  }, [barcodeFile]);
-
-  const handleAssetReject = useCallback(() => {
+  const handleAssetRemove = useCallback(() => {
     revoke(assetUrlRef);
     setAssetFile(null);
     setAssetUrl(null);
-    setAssetAccepted(false);
+    setError(null);
   }, [revoke]);
 
-  const handleBarcodeReject = useCallback(() => {
+  const handleBarcodeRemove = useCallback(() => {
     revoke(barcodeUrlRef);
     setBarcodeFile(null);
     setBarcodeUrl(null);
-    setBarcodeAccepted(false);
+    setError(null);
   }, [revoke]);
 
   const handleProcess = useCallback(async () => {
-    if (!assetFile || !barcodeFile || !assetAccepted || !barcodeAccepted) return;
+    if (!assetFile || !barcodeFile) return;
     abortAnalysis();
     const controller = new AbortController();
     analysisAbortRef.current = controller;
@@ -149,7 +144,7 @@ export default function App({ onLock }) {
     } finally {
       if (analysisAbortRef.current === controller) analysisAbortRef.current = null;
     }
-  }, [assetFile, barcodeFile, assetAccepted, barcodeAccepted, abortAnalysis]);
+  }, [assetFile, barcodeFile, abortAnalysis]);
 
   const handleCancelProcessing = useCallback(() => {
     abortAnalysis();
@@ -170,7 +165,18 @@ export default function App({ onLock }) {
   return (
     <div className="app">
       <GridBackground />
-      <Header step={step} onLock={onLock} />
+      <Header step={step}>
+        <ConnectionControls
+          busy={step === STEPS.PROCESSING}
+          onLock={onLock}
+          apiUrl={apiUrl}
+          onApiUrlChange={handleApiUrlChange}
+          status={connectionStatus}
+          onStatusChange={setConnectionStatus}
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+        />
+      </Header>
 
       <main className="app__main">
         <div className={`flow-container flow-container--${step}`}>
@@ -178,16 +184,15 @@ export default function App({ onLock }) {
             <DualPrepareScreen
               assetFile={assetFile}
               assetUrl={assetUrl}
-              assetAccepted={assetAccepted}
               barcodeFile={barcodeFile}
               barcodeUrl={barcodeUrl}
-              barcodeAccepted={barcodeAccepted}
               onAssetFile={handleAssetFile}
-              onAssetAccept={handleAssetAccept}
-              onAssetReject={handleAssetReject}
+              onAssetRemove={handleAssetRemove}
               onBarcodeFile={handleBarcodeFile}
-              onBarcodeAccept={handleBarcodeAccept}
-              onBarcodeReject={handleBarcodeReject}
+              onBarcodeRemove={handleBarcodeRemove}
+              connection={apiUrl ? connectionStatus : 'unset'}
+              onConnect={() => setSettingsOpen(true)}
+              error={error}
               onProcess={handleProcess}
             />
           )}
@@ -211,12 +216,6 @@ export default function App({ onLock }) {
             />
           )}
         </div>
-
-        {error && (
-          <div className="app-error no-print" role="alert">
-            {error}
-          </div>
-        )}
       </main>
 
       <footer className="app-footer no-print">

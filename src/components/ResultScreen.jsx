@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { RotateCcw, X } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { Plus } from 'lucide-react';
+import ImageLightbox from './ImageLightbox';
 import ResultRenderer from './ResultRenderer';
 import logo from '../assets/assetcues-wordmark.png';
 
@@ -71,21 +72,12 @@ export default function ResultScreen({
 
   const closePreview = useCallback(() => setPreview(null), []);
 
-  useEffect(() => {
-    if (!preview) return undefined;
-    const onKey = (e) => {
-      if (e.key === 'Escape') closePreview();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [preview, closePreview]);
-
   return (
     <section className="result-screen">
       <div className="result-screen__toolbar no-print">
-        <button type="button" className="btn btn--ghost" onClick={onStartOver}>
-          <RotateCcw size={18} />
-          New Analysis
+        <button type="button" className="btn btn--primary" onClick={onStartOver}>
+          <Plus size={18} />
+          Analyze another asset
         </button>
       </div>
 
@@ -170,30 +162,14 @@ export default function ResultScreen({
         </footer>
       </div>
 
-      {preview && (
-        <div
-          className="image-lightbox no-print"
-          role="dialog"
-          aria-modal="true"
-          aria-label={preview.alt}
-          onClick={closePreview}
-        >
-          <button
-            type="button"
-            className="image-lightbox__close"
-            onClick={closePreview}
-            aria-label="Close image preview"
-          >
-            <X size={22} />
-          </button>
-          <img
-            src={preview.src}
-            alt={preview.alt}
-            className="image-lightbox__img"
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>
-      )}
+      <div className="result-screen__end no-print">
+        <button type="button" className="btn btn--primary btn--lg" onClick={onStartOver}>
+          <Plus size={18} />
+          Analyze another asset
+        </button>
+      </div>
+
+      {preview && <ImageLightbox src={preview.src} alt={preview.alt} onClose={closePreview} />}
     </section>
   );
 }

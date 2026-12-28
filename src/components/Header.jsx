@@ -1,4 +1,3 @@
-import ConnectionControls from './ConnectionControls';
 import logo from '../assets/assetcues-wordmark.png';
 
 const STEPS = [
@@ -7,7 +6,7 @@ const STEPS = [
   { id: 'result', label: 'Report' },
 ];
 
-export default function Header({ step, onLock }) {
+export default function Header({ step, children }) {
   const currentIndex = Math.max(
     0,
     STEPS.findIndex((item) => item.id === step),
@@ -37,7 +36,7 @@ export default function Header({ step, onLock }) {
           })}
         </ol>
 
-        <ConnectionControls busy={step === 'processing'} onLock={onLock} />
+        {children}
       </div>
     </header>
   );

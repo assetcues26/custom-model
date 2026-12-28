@@ -3,7 +3,6 @@ import { Lock, Settings } from 'lucide-react';
 import {
   DEFAULT_API_URL,
   checkHealth,
-  getApiUrl,
   resetApiUrl,
   saveApiUrl,
   toAnalyzeUrl,
@@ -18,26 +17,33 @@ const STATUS_LABELS = {
 };
 
 /** Header controls: model status, lock button and the settings box for the Cell 17 address. */
-export default function ConnectionControls({ busy, onLock }) {
-  const [apiUrl, setApiUrl] = useState(getApiUrl);
-  const [status, setStatus] = useState('checking');
-  const [open, setOpen] = useState(false);
+export default function ConnectionControls({
+  busy,
+  onLock,
+  apiUrl,
+  onApiUrlChange,
+  status,
+  onStatusChange,
+  open,
+  onOpenChange,
+}) {
   const [draft, setDraft] = useState(apiUrl);
   const [note, setNote] = useState(null);
   const [testing, setTesting] = useState(false);
+  const [saveCount, setSaveCount] = useState(0);
   const wrapRef = useRef(null);
 
   // Not checked during an analysis: Cell 17 cannot answer anything else until it finishes.
   useEffect(() => {
     if (busy) return undefined;
     if (!apiUrl) {
-      setStatus('unset');
+      onStatusChange('unset');
       return undefined;
     }
     let active = true;
     const check = async () => {
       const ok = await checkHealth(apiUrl);
-      if (active) setStatus(ok ? 'online' : 'offline');
+      if (active) onStatusChange(ok ? 'online' : 'offline');
     };
     check();
     const timer = setInterval(check, RECHECK_MS);
@@ -45,9 +51,9 @@ export default function ConnectionControls({ busy, onLock }) {
       active = false;
       clearInterval(timer);
     };
-  }, [apiUrl, busy]);
+  }, [apiUrl, busy, saveCount, onStatusChange]);
 
-  const close = useCallback(() => setOpen(false), []);
+  const close = useCallback(() => onOpenChange(false), [onOpenChange]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -61,16 +67,21 @@ export default function ConnectionControls({ busy, onLock }) {
     };
   }, [open, close]);
 
-  const toggle = () => {
-    setDraft(apiUrl);
-    setNote(null);
-    setOpen((value) => !value);
-  };
+  // The box can also be opened from the upload screen, so it is refreshed here each time it opens.
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    if (open && !wasOpenRef.current) {
+      setDraft(apiUrl);
+      setNote(null);
+    }
+    wasOpenRef.current = open;
+  }, [open, apiUrl]);
 
   const applyUrl = (url) => {
-    if (url !== apiUrl) setStatus('checking');
-    setApiUrl(url);
+    onStatusChange('checking');
+    onApiUrlChange(url);
     setDraft(url);
+    setSaveCount((count) => count + 1); // checks again even if the address is the same
   };
 
   const handleTest = async () => {
@@ -90,7 +101,7 @@ export default function ConnectionControls({ busy, onLock }) {
         ? { ok: true, text: 'Connected. The model is running.' }
         : { ok: false, text: 'No answer. Check that Cell 17 is running and this is its latest address.' },
     );
-    if (url === apiUrl) setStatus(ok ? 'online' : 'offline');
+    if (url === apiUrl) onStatusChange(ok ? 'online' : 'offline');
   };
 
   const handleSave = (event) => {
@@ -125,7 +136,7 @@ export default function ConnectionControls({ busy, onLock }) {
       <button
         type="button"
         className="icon-btn"
-        onClick={toggle}
+        onClick={() => onOpenChange(!open)}
         aria-label="API settings"
         title="API settings"
         aria-expanded={open}
