@@ -164,44 +164,44 @@ function ImageSlot({ name, icon, title, description, file, previewUrl, onFile, o
   );
 }
 
-/** Shown at the top when there is no address, or when the saved one does not answer. */
-const CONNECT_MESSAGES = {
-  unset: {
-    title: 'Not connected to the model.',
-    text: 'Paste the Colab address to start.',
-  },
-  offline: {
-    title: 'The model is offline.',
-    text: 'Check that Cell 17 is running, then paste its latest address.',
-  },
+/** Shown in the bar, with a Connect button, when there is no address or the saved one does not answer. */
+const CONNECTION_MESSAGES = {
+  unset: 'Not connected to the model',
+  offline: 'Model is offline',
 };
 
-function hintText(hasAddress, hasAsset, hasBarcode) {
+function photoHint(hasAsset, hasBarcode) {
   if (!hasAsset && !hasBarcode) return 'Add both photos to continue.';
   if (!hasAsset) return 'Add the asset photo to continue.';
   if (!hasBarcode) return 'Add the barcode photo to continue.';
-  if (!hasAddress) return 'Connect to the model to continue.';
   return '';
 }
 
-/** Left side of the bar: what is missing, what went wrong, or that everything is ready. */
-function BarStatus({ hint, error }) {
-  if (error && !hint) {
-    return (
-      <div key="error" className="dual-prepare__status dual-prepare__status--error" role="alert">
-        <AlertCircle size={18} aria-hidden="true" />
-        <span className="dual-prepare__error-text">{error}</span>
-      </div>
-    );
-  }
+/** Left side of the bar. One message at a time: an error, the connection, a missing photo, or "ready". */
+function BarStatus({ error, connection, hint, onConnect }) {
+  const connectionMessage = CONNECTION_MESSAGES[connection];
+  let status = { kind: 'ready', Icon: Check, text: 'Both photos added' };
+  if (error) status = { kind: 'error', Icon: AlertCircle, text: error };
+  else if (connectionMessage) status = { kind: 'connection', Icon: PlugZap, text: connectionMessage };
+  else if (hint) status = { kind: 'hint', Icon: null, text: hint };
+  const { kind, Icon, text } = status;
+
   return (
-    <div
-      key="status"
-      className={`dual-prepare__status ${hint ? '' : 'dual-prepare__status--ready'}`}
-      role="status"
-    >
-      {!hint && <Check size={18} aria-hidden="true" />}
-      <span>{hint || 'Both photos added'}</span>
+    <div className={`dual-prepare__status dual-prepare__status--${kind}`}>
+      {Icon && <Icon size={18} aria-hidden="true" />}
+      <span key={kind} className="dual-prepare__status-text" role={kind === 'error' ? 'alert' : 'status'}>
+        {text}
+      </span>
+      {connectionMessage && (
+        <button
+          type="button"
+          className="btn btn--ghost dual-prepare__connect"
+          onClick={onConnect}
+          title="Check that Cell 17 is running, then paste its latest address"
+        >
+          Connect
+        </button>
+      )}
     </div>
   );
 }
@@ -225,23 +225,10 @@ export default function DualPrepareScreen({
   error,
   onProcess,
 }) {
-  const hint = hintText(connection !== 'unset', Boolean(assetFile), Boolean(barcodeFile));
-  const notice = CONNECT_MESSAGES[connection];
+  const hint = photoHint(Boolean(assetFile), Boolean(barcodeFile));
 
   return (
-    <section className={`flow-panel dual-prepare ${notice ? 'dual-prepare--notice' : ''}`}>
-      {notice && (
-        <div className="connect-banner" role="status">
-          <PlugZap size={20} aria-hidden="true" />
-          <p className="connect-banner__text">
-            <strong>{notice.title}</strong> {notice.text}
-          </p>
-          <button type="button" className="btn btn--primary connect-banner__btn" onClick={onConnect}>
-            Connect
-          </button>
-        </div>
-      )}
-
+    <section className="flow-panel dual-prepare">
       <div className="flow-panel__intro">
         <h2 className="flow-panel__heading">Add two photos</h2>
       </div>
@@ -270,14 +257,14 @@ export default function DualPrepareScreen({
       </div>
 
       <div className="dual-prepare__bar">
-        <BarStatus hint={hint} error={error} />
+        <BarStatus error={error} connection={connection} hint={hint} onConnect={onConnect} />
         <button
           type="button"
           className="btn btn--primary btn--lg"
-          disabled={Boolean(hint)}
+          disabled={Boolean(hint) || connection === 'unset'}
           onClick={onProcess}
         >
-          {error && !hint ? 'Try again' : 'Analyze photos'}
+          {error ? 'Try again' : 'Analyze photos'}
         </button>
       </div>
     </section>

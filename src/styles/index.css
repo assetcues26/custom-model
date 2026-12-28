@@ -553,11 +553,6 @@ button {
   overflow: clip; /* keeps the bar inside the rounded corners; "hidden" would stop it from sticking */
 }
 
-/* Leaves room for the connection message. */
-.dual-prepare--notice {
-  --photo-height: clamp(9rem, calc(100vh - 24.5rem), 24rem);
-}
-
 /* Two equal columns in the middle of the page. */
 .dual-prepare__grid {
   display: grid;
@@ -749,35 +744,25 @@ html {
   color: #b91c1c;
 }
 
+.dual-prepare__status--connection {
+  color: #92400e;
+}
+
 /* A long error from the model scrolls here instead of filling the screen. */
-.dual-prepare__error-text {
+.dual-prepare__status-text {
+  min-width: 0;
   max-height: 4.5rem;
   overflow-y: auto;
   overflow-wrap: anywhere;
 }
 
-.connect-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
-  padding: 0.75rem 1rem;
-  color: #92400e;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  border-radius: var(--radius-md);
-}
-
-.connect-banner__text {
-  flex: 1 1 200px;
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-
-.btn.connect-banner__btn {
-  padding: 0.55rem 1.1rem;
-  font-size: 0.875rem;
+.btn.dual-prepare__connect {
+  flex-shrink: 0;
+  margin-left: 0.4rem;
+  padding: 0.4rem 0.95rem;
+  font-size: 0.8125rem;
+  color: var(--color-primary);
+  border-color: currentColor;
 }
 
 .btn--lg {
@@ -825,10 +810,6 @@ html {
     --photo-height: 15rem;
   }
 
-  .dual-prepare--notice {
-    --photo-height: 13rem;
-  }
-
   .dual-prepare__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.75rem;
@@ -866,6 +847,10 @@ html {
   .dual-prepare__bar .btn--lg {
     width: 100%;
   }
+
+  .btn.dual-prepare__connect {
+    margin-left: auto;
+  }
 }
 
 @media (max-width: 350px) {
@@ -891,11 +876,6 @@ html {
   .dual-prepare .flow-panel__heading {
     margin-bottom: 0.1rem;
     font-size: 1.25rem;
-  }
-
-  .dual-prepare .connect-banner {
-    margin-bottom: 0.9rem;
-    padding: 0.5rem 0.9rem;
   }
 
   .dual-prepare__bar {
