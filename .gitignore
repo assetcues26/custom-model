@@ -1,0 +1,21 @@
+# Packages and build output
+node_modules
+dist
+releases
+.vite
+
+# Local settings: never commit (.env.example is the template)
+.env
+.env.*
+!.env.example
+*.local
+
+# Logs, system and editor files
+*.log
+.DS_Store
+Thumbs.db
+.vscode
+.idea
+
+# Vercel command-line tool
+.vercel
