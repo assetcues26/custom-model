@@ -1,0 +1,292 @@
+/* ─── Header tabs ───────────────────────────────────────────────── */
+.app-tabs {
+  display: flex;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border-radius: 999px;
+  background: #eef2ff;
+}
+
+.app-tabs__tab {
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.app-tabs__tab[aria-pressed='true'] {
+  background: #fff;
+  color: var(--color-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ─── Batch test ────────────────────────────────────────────────── */
+.app__main--batch {
+  max-width: 1280px;
+  padding-top: 0.5rem;
+  padding-bottom: 1rem;
+}
+
+.batch-start {
+  max-width: 640px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.batch-start .btn {
+  margin-top: 1.25rem;
+}
+
+.batch-start__note {
+  margin: 0.75rem 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.flow-panel.batch {
+  padding: 0.6rem 1.25rem 0;
+}
+
+.batch .btn {
+  padding: 0.45rem 0.85rem;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.batch__top,
+.batch__actions,
+.batch__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.batch__top {
+  flex-wrap: wrap;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.batch__progress {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+}
+
+.batch__progress progress {
+  width: 110px;
+  accent-color: var(--color-primary);
+}
+
+.batch__actions {
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.batch__message {
+  margin: 0.6rem 0 0;
+}
+
+.batch__body {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 1.25rem;
+  padding: 0.45rem 0;
+}
+
+.batch__case {
+  margin: 0 0 0.4rem;
+  font-size: 0.875rem;
+}
+
+.batch__photo-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.batch-photo {
+  margin: 0;
+}
+
+.batch-photo figcaption {
+  margin-bottom: 0.25rem;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.batch-photo button {
+  display: block;
+  width: 100%;
+  height: clamp(11rem, calc(100vh - 21rem), 26rem);
+  cursor: zoom-in;
+}
+
+.batch-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: top;
+}
+
+.batch__case-error {
+  margin: 0.5rem 0 0;
+  color: #b91c1c;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.batch__table {
+  width: 100%;
+  align-self: start;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.batch__table th,
+.batch__table td {
+  padding: 0.1rem 0.75rem 0.35rem 0;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.batch__table thead th {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.batch__table .batch__field {
+  padding: 0.35rem 0 0.15rem;
+  border-top: 1px solid var(--color-border-subtle);
+  color: var(--color-primary);
+  font-weight: 650;
+}
+
+.batch__table .is-empty {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.batch__field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+
+.batch__marks {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.batch__mark {
+  padding: 0.15rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.batch__mark:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.batch__mark--correct[aria-pressed='true'] {
+  border-color: #047857;
+  background: #047857;
+  color: #fff;
+}
+
+.batch__mark--partly[aria-pressed='true'] {
+  border-color: #b45309;
+  background: #b45309;
+  color: #fff;
+}
+
+.batch__mark--wrong[aria-pressed='true'] {
+  border-color: #b91c1c;
+  background: #b91c1c;
+  color: #fff;
+}
+
+/* Always on screen, like the Analyze bar on the single asset page. */
+.batch__bar {
+  position: sticky;
+  bottom: 0;
+  margin: 0 -1.25rem;
+  padding: 0.6rem 1.25rem;
+  border-top: 1px solid var(--color-border-subtle);
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+  background: #fff;
+}
+
+.batch__scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin: 0 auto 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+}
+
+.batch__position {
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .batch__body {
+    grid-template-columns: 1fr;
+  }
+
+  .batch-photo button {
+    height: 12rem;
+  }
+
+  .batch__bar {
+    flex-wrap: wrap;
+  }
+
+}
+
+/* Narrow screens: the tabs get their own row under the logo. */
+@media (max-width: 960px) {
+  .app-header__inner {
+    flex-wrap: wrap;
+  }
+
+  .app-header__left {
+    display: contents;
+  }
+
+  .app-tabs {
+    order: 1;
+    flex: 1 0 100%;
+  }
+
+  .app-tabs__tab {
+    flex: 1;
+  }
+
+  .result-screen__toolbar {
+    top: 128px;
+  }
+}
+
+@media (max-width: 768px) {
+  .result-screen__toolbar {
+    top: 110px;
+  }
+}

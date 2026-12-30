@@ -77,6 +77,7 @@ async function readBody(response) {
  * Dual-image analyze on the model server (Cell 17, or a job-style API that returns a jobId).
  * onStatus receives { stage, message } while a job runs.
  * signal (AbortSignal) stops the upload / polling; rejects with an AbortError.
+ * Errors carry code 'network' or the HTTP status, so the batch test knows when to try again.
  */
 export async function analyzeAsset(imageFile, barcodeFile, onStatus, { signal } = {}) {
   if (!imageFile) throw new Error('No asset image selected.');
@@ -94,14 +95,17 @@ export async function analyzeAsset(imageFile, barcodeFile, onStatus, { signal } 
     response = await fetch(apiUrl, { method: 'POST', body: formData, signal });
   } catch (err) {
     if (isAbortError(err)) throw err;
-    throw new Error('Could not reach the model. Check that Cell 17 is running and that its latest address is saved under the gear icon.');
+    throw Object.assign(
+      new Error('Could not reach the model. Check that Cell 17 is running and that its latest address is saved under the gear icon.'),
+      { code: 'network' },
+    );
   }
 
   const started = await readBody(response);
   if (!response.ok) {
     const recovered = recoverAnalysisResult(started);
     if (recovered) return recovered;
-    throw new Error(apiErrorMessage(response.status, started));
+    throw Object.assign(new Error(apiErrorMessage(response.status, started)), { status: response.status });
   }
 
   if (!started?.jobId) {

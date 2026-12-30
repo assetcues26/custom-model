@@ -4,6 +4,7 @@ import ConnectionControls from './components/ConnectionControls';
 import DualPrepareScreen from './components/DualPrepareScreen';
 import ProcessingScreen from './components/ProcessingScreen';
 import ResultScreen from './components/ResultScreen';
+import BatchTestScreen from './components/BatchTestScreen';
 import GridBackground from './components/GridBackground';
 import { analyzeAsset, isAbortError } from './services/analyzeAsset';
 import { getApiUrl } from './utils/apiAddress';
@@ -16,6 +17,10 @@ const STEPS = {
 
 export default function App({ onLock }) {
   const [step, setStep] = useState(STEPS.PREPARE);
+  const [tab, setTab] = useState('single');
+  /** Once opened, the batch page stays mounted, so a run continues while the other tab is shown. */
+  const [batchOpened, setBatchOpened] = useState(false);
+  const [batchRunning, setBatchRunning] = useState(false);
 
   const [assetFile, setAssetFile] = useState(null);
   const [assetUrl, setAssetUrl] = useState(null);
@@ -64,6 +69,12 @@ export default function App({ onLock }) {
     setStep(STEPS.PREPARE);
     window.scrollTo(0, 0);
   }, [abortAnalysis, revoke]);
+
+  const handleTabChange = useCallback((next) => {
+    setTab(next);
+    if (next === 'batch') setBatchOpened(true);
+    window.scrollTo(0, 0);
+  }, []);
 
   // An error from the old address says nothing about the new one.
   const handleApiUrlChange = useCallback((url) => {
@@ -165,9 +176,9 @@ export default function App({ onLock }) {
   return (
     <div className="app">
       <GridBackground />
-      <Header step={step}>
+      <Header step={step} tab={tab} onTabChange={handleTabChange}>
         <ConnectionControls
-          busy={step === STEPS.PROCESSING}
+          busy={step === STEPS.PROCESSING || batchRunning}
           onLock={onLock}
           apiUrl={apiUrl}
           onApiUrlChange={handleApiUrlChange}
@@ -178,8 +189,18 @@ export default function App({ onLock }) {
         />
       </Header>
 
-      <main className="app__main">
-        <div className={`flow-container flow-container--${step}`}>
+      <main className={`app__main ${tab === 'batch' ? 'app__main--batch' : ''}`}>
+        {batchOpened && (
+          <div hidden={tab !== 'batch'}>
+            <BatchTestScreen
+              connected={Boolean(apiUrl)}
+              onConnect={() => setSettingsOpen(true)}
+              onRunningChange={setBatchRunning}
+            />
+          </div>
+        )}
+
+        <div className={`flow-container flow-container--${step}`} hidden={tab !== 'single'}>
           {step === STEPS.PREPARE && (
             <DualPrepareScreen
               assetFile={assetFile}
