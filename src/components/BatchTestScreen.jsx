@@ -6,13 +6,19 @@ import {
   FIELDS,
   MARKS,
   accuracy,
+  addResult,
+  compareTag,
   downloadExcel,
+  isComplete,
   loadProgress,
   loadTestSet,
   markedCount,
   pickAnswers,
+  pickTag,
   saveProgress,
   scoreMarks,
+  scoreTags,
+  tagsChecked,
 } from '../utils/batchTest';
 
 /** The model takes one asset at a time, so "busy" means someone else is using it: wait and ask again. */
@@ -90,6 +96,29 @@ function answerText(result, key, isCurrent) {
   return isCurrent ? 'Analyzing…' : 'Not run yet';
 }
 
+function TagNumber({ expected, tag }) {
+  const outcome = compareTag(expected, tag);
+  return (
+    <div className="batch-tag">
+      <p className="batch-tag__title">
+        Tag number
+        {outcome && (
+          <span className={`batch-tag__result batch-tag__result--${outcome.toLowerCase().replace(' ', '-')}`}>
+            {outcome}
+          </span>
+        )}
+      </p>
+      <p>
+        Ours: <strong>{tag ? tag.value || 'not read' : '–'}</strong>
+        {tag?.readBy && ` (${tag.readBy.toLowerCase()})`}
+      </p>
+      <p>
+        Expected: <strong>{expected || 'none given'}</strong>
+      </p>
+    </div>
+  );
+}
+
 /**
  * Runs a whole test set through the model one asset at a time, and shows each answer next to the
  * tagging AI's answer so a person can mark it. Progress is kept in this browser.
@@ -146,7 +175,11 @@ export default function BatchTestScreen({ connected, onConnect, onRunningChange 
       const startedAt = performance.now();
       try {
         const result = await analyzeAsset(item.assetFile, item.tagFile, undefined, { signal });
-        return { answers: pickAnswers(result), seconds: Math.round((performance.now() - startedAt) / 100) / 10 };
+        return {
+          answers: pickAnswers(result),
+          tag: pickTag(result),
+          seconds: Math.round((performance.now() - startedAt) / 100) / 10,
+        };
       } catch (err) {
         if (signal.aborted || isAbortError(err)) throw err;
         if (err.status === 429) {
@@ -170,11 +203,11 @@ export default function BatchTestScreen({ connected, onConnect, onRunningChange 
     setMessage(null);
     let failuresInARow = 0;
     try {
-      for (const item of cases.filter(({ id }) => !results[id]?.answers)) {
+      for (const item of cases.filter(({ id }) => !isComplete(results[id]))) {
         setRunningId(item.id);
         const result = await analyzeCase(item, controller.signal);
         if (controller.signal.aborted) break;
-        setProgress((prev) => ({ ...prev, results: { ...prev.results, [item.id]: result } }));
+        setProgress((prev) => addResult(prev, item.id, result));
         failuresInARow = result.error ? failuresInARow + 1 : 0;
         if (failuresInARow >= MAX_FAILURES_IN_A_ROW) {
           setMessage(`Stopped: ${MAX_FAILURES_IN_A_ROW} assets in a row failed. Last error: ${result.error}`);
@@ -227,6 +260,7 @@ export default function BatchTestScreen({ connected, onConnect, onRunningChange 
   };
 
   const scores = useMemo(() => (testSet ? scoreMarks(testSet.cases, marks).All : null), [testSet, marks]);
+  const tagScore = useMemo(() => (testSet ? scoreTags(testSet.cases, results).All : null), [testSet, results]);
 
   if (!testSet) {
     return (
@@ -248,7 +282,8 @@ export default function BatchTestScreen({ connected, onConnect, onRunningChange 
     );
   }
 
-  const answered = cases.filter(({ id }) => results[id]?.answers).length;
+  const answered = cases.filter(({ id }) => isComplete(results[id])).length;
+  const checkedTags = tagsChecked(tagScore);
   const failed = cases.filter(({ id }) => results[id]?.error).length;
   const result = results[current.id];
   const isUnmarked = ({ id }) => results[id]?.answers && FIELDS.some(({ key }) => !marks[id]?.[key]);
@@ -305,12 +340,13 @@ export default function BatchTestScreen({ connected, onConnect, onRunningChange 
         <div className="batch__photos">
           <p className="batch__case">
             <strong>{current.id}</strong> · {current.category}
-            {current.tagNumber && ` · Tag ${current.tagNumber}`}
           </p>
-          <div className="batch__photo-pair">
+          {/* The key starts fresh photos for each asset, so the previous photo is never shown with new answers. */}
+          <div className="batch__photo-pair" key={current.id}>
             <BatchPhoto title="Asset photo" file={current.assetFile} onOpen={setViewing} />
             <BatchPhoto title="Tag photo" file={current.tagFile} onOpen={setViewing} />
           </div>
+          <TagNumber expected={current.tagNumber} tag={result?.tag} />
           {result?.error && <p className="batch__case-error">{result.error}</p>}
         </div>
 
@@ -365,6 +401,9 @@ export default function BatchTestScreen({ connected, onConnect, onRunningChange 
               </span>
             );
           })}
+          <span className="batch__tag-score" title={`${checkedTags} checked automatically`}>
+            Tag number <strong>{checkedTags ? `${Math.round((tagScore.Match / checkedTags) * 100)}%` : '–'}</strong>
+          </span>
         </p>
         <button type="button" className="btn btn--ghost" disabled={index === 0} onClick={() => setIndex(index - 1)}>
           <ChevronLeft size={16} /> Previous

@@ -8,6 +8,9 @@ export const FIELDS = [
 
 export const MARKS = ['Correct', 'Partly', 'Wrong'];
 
+/** Tag numbers are compared by the page itself, so nobody has to mark them. */
+export const TAG_RESULTS = ['Match', 'Different', 'Not read'];
+
 const STORAGE_PREFIX = 'visionAnalysis.batch.';
 
 const toText = (value) => (value == null ? '' : String(value).trim());
@@ -15,6 +18,37 @@ const toText = (value) => (value == null ? '' : String(value).trim());
 /** The 3 trained fields of one model answer, as plain text. */
 export function pickAnswers(result) {
   return Object.fromEntries(FIELDS.map(({ key, pick }) => [key, toText(pick(result))]));
+}
+
+/** The tag number of one model answer. A barcode scanner reads it first; the model only when that fails. */
+export function pickTag(result) {
+  const value = toText(result.barcode);
+  const scanned = ['zxing', 'wechat'].includes(result.diagnostics?.barcodeSource);
+  return { value, readBy: value ? (scanned ? 'Scanner' : 'Model') : '' };
+}
+
+const tagKey = (value) => value.replace(/\s+/g, '').toUpperCase();
+
+/** One of TAG_RESULTS, or null when there is no expected number or the asset has not run yet. */
+export function compareTag(expected, tag) {
+  if (!expected || !tag) return null;
+  if (!tag.value) return 'Not read';
+  return tagKey(tag.value) === tagKey(expected) ? 'Match' : 'Different';
+}
+
+/** Answers saved before the page read tag numbers have no tag, so they run again. */
+export const isComplete = (result) => Boolean(result?.answers && result.tag);
+
+/** Stores a new answer. A mark is dropped only when the answer it belongs to has changed. */
+export function addResult(progress, id, result) {
+  const marks = { ...progress.marks[id] };
+  for (const { key } of FIELDS) {
+    if (progress.results[id]?.answers?.[key] !== result.answers?.[key]) delete marks[key];
+  }
+  return {
+    results: { ...progress.results, [id]: result },
+    marks: { ...progress.marks, [id]: marks },
+  };
 }
 
 /**
@@ -115,16 +149,37 @@ export function scoreMarks(cases, marks) {
   return groups;
 }
 
+/** Tag results for all assets and per category: { All: { Match, Different, 'Not read' }, FF: ... } */
+export function scoreTags(cases, results) {
+  const newGroup = () => Object.fromEntries(TAG_RESULTS.map((name) => [name, 0]));
+  const groups = { All: newGroup() };
+  for (const { id, category, tagNumber } of cases) {
+    groups[category] ??= newGroup();
+    const outcome = compareTag(tagNumber, results[id]?.tag);
+    if (!outcome) continue;
+    groups.All[outcome] += 1;
+    groups[category][outcome] += 1;
+  }
+  return groups;
+}
+
+export const tagsChecked = (score) => TAG_RESULTS.reduce((sum, name) => sum + score[name], 0);
+
 const head = (value) => ({ value, fontWeight: 'bold', backgroundColor: '#E8EDF7', wrap: true, alignVertical: 'top' });
 const cell = (value) => (value === '' || value == null ? null : { value, wrap: true, alignVertical: 'top' });
-const MARK_COLORS = { Correct: '#D1FAE5', Partly: '#FEF3C7', Wrong: '#FEE2E2' };
+const MARK_COLORS = {
+  Correct: '#D1FAE5', Partly: '#FEF3C7', Wrong: '#FEE2E2',
+  Match: '#D1FAE5', Different: '#FEE2E2', 'Not read': '#FEF3C7',
+};
+const colored = (value) => (value ? { ...cell(value), backgroundColor: MARK_COLORS[value] } : null);
 
-/** Rows and columns of the two sheets. Kept apart from the download so it can be tested. */
+/** Rows and columns of the three sheets. Kept apart from the download so it can be tested. */
 export function buildSheets({ cases }, { results, marks }) {
   const resultRows = [
     [
-      'ID', 'Category', 'Tag number', 'Status',
+      'ID', 'Category', 'Status',
       ...FIELDS.flatMap(({ key }) => [`${key}: our model`, `${key}: tagging AI`, `${key}: mark`]),
+      'Tag number: ours', 'Tag number: expected', 'Tag number: result', 'Tag read by',
       'Seconds', 'Error',
     ].map(head),
     ...cases.map((item) => {
@@ -132,16 +187,19 @@ export function buildSheets({ cases }, { results, marks }) {
       return [
         cell(item.id),
         cell(item.category),
-        cell(item.tagNumber),
         cell(result ? (result.error ? 'No answer' : 'Answered') : 'Not run'),
         ...FIELDS.flatMap(({ key }) => {
           const mark = marks[item.id]?.[key];
           return [
             cell(result?.answers?.[key]),
             cell(item.reference[key]),
-            mark ? { ...cell(mark), backgroundColor: MARK_COLORS[mark] } : null,
+            colored(mark),
           ];
         }),
+        cell(result?.tag?.value),
+        cell(item.tagNumber),
+        colored(compareTag(item.tagNumber, result?.tag)),
+        cell(result?.tag?.readBy),
         cell(result?.seconds),
         cell(result?.error),
       ];
@@ -163,6 +221,17 @@ export function buildSheets({ cases }, { results, marks }) {
     ),
   ];
 
+  const tagRows = [
+    ['Category', 'Checked', ...TAG_RESULTS, 'Match %'].map(head),
+    ...Object.entries(scoreTags(cases, results)).map(([group, score]) => {
+      const checked = tagsChecked(score);
+      return [
+        cell(group), cell(checked), ...TAG_RESULTS.map((name) => cell(score[name])),
+        checked ? { value: score.Match / checked, format: '0%' } : null,
+      ];
+    }),
+  ];
+
   return [
     {
       sheet: 'Summary',
@@ -171,9 +240,15 @@ export function buildSheets({ cases }, { results, marks }) {
       stickyRowsCount: 1,
     },
     {
+      sheet: 'Tag numbers',
+      data: tagRows,
+      columns: [12, 10, 10, 10, 10, 10].map((width) => ({ width })),
+      stickyRowsCount: 1,
+    },
+    {
       sheet: 'Results',
       data: resultRows,
-      columns: [8, 10, 16, 11, 24, 24, 10, 36, 36, 10, 50, 50, 10, 9, 30].map((width) => ({ width })),
+      columns: [8, 10, 11, 24, 24, 10, 36, 36, 10, 50, 50, 10, 18, 18, 11, 10, 9, 30].map((width) => ({ width })),
       stickyRowsCount: 1,
     },
   ];
